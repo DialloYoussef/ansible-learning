@@ -1,0 +1,23 @@
+# Roadmap — Apprentissage Ansible (A → Z)
+
+Parcours pédagogique, étape par étape. On coche au fur et à mesure.
+
+## Partie 1 — Bases d'Ansible (sans conteneurs, `localhost`)
+- [ ] 1. Qu'est-ce qu'Ansible (agentless, push-based), installation, commandes ad-hoc
+- [ ] 2. L'inventaire (`inventory.ini`, groupes, variables d'inventaire)
+- [ ] 3. Premier playbook simple, notion d'idempotence
+
+## Partie 2 — Gestion à distance réelle (conteneurs Docker comme cibles)
+- [ ] 4. Préparer des conteneurs Docker avec SSH comme "serveurs" cibles
+- [ ] 5. Connexion SSH réelle depuis Ansible (clé dédiée, `ansible_host`/`ansible_user`/`ansible_port`)
+- [ ] 6. Groupes multiples, exécution ciblée
+
+## Partie 3 — Playbooks avancés
+- [ ] 7. Variables, facts, conditions (`when`), boucles (`loop`)
+- [ ] 8. Handlers + `notify`, templates Jinja2
+- [ ] 9. Gestion des secrets avec `ansible-vault`
+
+## Partie 4 — Organisation et bonnes pratiques
+- [ ] 10. Roles : structure standard, découpage en rôle réutilisable
+- [ ] 11. Projet de synthèse : Nginx sur plusieurs conteneurs via un rôle (relecture du TP du prof)
+- [ ] 12. Bonnes pratiques : `.gitignore` Ansible, `--check`, tags
