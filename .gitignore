@@ -1,0 +1,14 @@
+# Fichiers de clés SSH générées pour les conteneurs cibles
+*.pem
+id_rsa*
+!id_rsa.pub
+
+# Fichiers liés à ansible-vault (mot de passe en clair, jamais versionné)
+.vault_pass
+vault_pass.txt
+
+# Fichiers de retry générés automatiquement par ansible-playbook après un échec
+*.retry
+
+# Logs
+*.log
