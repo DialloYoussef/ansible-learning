@@ -35,48 +35,125 @@ L'inventaire est la liste des machines qu'Ansible connaît, avec leurs éventuel
 
 ### Syntaxe INI
 
-Fichier [`inventory.ini`](inventory.ini) de ce module :
+Fichier [`inventory.ini`](inventory.ini) de ce module (version actuelle — les variables `message` ne sont plus ici, voir plus bas) :
 
 ```ini
 [webservers]
 web1 ansible_connection=local
 
-[webservers:vars]
-message="Je suis un serveur web"
-
 [dbservers]
 db1 ansible_connection=local
 
-[dbservers:vars]
-message="Je suis un serveur de base de données"
+[critical]
+web1
 ```
 
 Règles du format :
 - `[nom_groupe]` ouvre un groupe ; tout ce qui suit (jusqu'au `[...]` suivant) lui appartient.
 - **L'indentation n'a aucun sens** en INI (contrairement à YAML) — le parseur découpe chaque ligne par espaces/tabulations, peu importe le nombre d'espaces devant.
 - Une ligne sous `[nom_groupe]` = un hôte, écrit sur une seule ligne : nom/alias d'abord, puis ses variables en `clé=valeur` séparées par des espaces.
-- `[nom_groupe:vars]` définit des variables communes à **tous** les hôtes de ce groupe, sans les répéter sur chaque ligne d'hôte.
+- `[nom_groupe:vars]` (plus utilisé dans ce fichier, mais toujours valide) définirait des variables communes à tous les hôtes du groupe, sans les répéter sur chaque ligne d'hôte.
+- Un hôte peut être listé dans plusieurs groupes sans redéclarer ses variables (`web1` réapparaît seul dans `[critical]` — il garde son `ansible_connection` défini dans `[webservers]`).
 
-Deux groupes toujours présents implicitement, jamais déclarés : `@all` (tous les hôtes de l'inventaire) et `@ungrouped` (hôtes déclarés hors de tout `[groupe]`). Visualisables avec `ansible-inventory -i inventory.ini --graph`.
+Deux groupes toujours présents implicitement, jamais déclarés : `@all` (tous les hôtes de l'inventaire) et `@ungrouped` (hôtes déclarés hors de tout `[groupe]`). Visualisables avec `ansible-inventory --graph`.
 
 **Un même hôte peut appartenir à plusieurs groupes.** Vérifié en pratique : `ansible all` n'exécute un hôte physique **qu'une seule fois**, même s'il est membre de deux groupes — Ansible déduplique par hôte, pas par couple (groupe, hôte).
 
-**Le groupe ciblé sur la ligne de commande n'est qu'un filtre, pas une portée de variables.** Un hôte hérite des variables de **tous** les groupes dont il est membre, pas seulement de celui qu'on cible dans la commande. Vérifié avec `ansible_connection=local` défini uniquement dans `webservers:vars` : `ansible dbservers -i inventory.ini -m ping` fonctionne quand même en connexion locale, parce que l'hôte `localhost` était aussi membre de `webservers`.
+**Le groupe ciblé sur la ligne de commande n'est qu'un filtre, pas une portée de variables.** Un hôte hérite des variables de **tous** les groupes dont il est membre, pas seulement de celui qu'on cible dans la commande. Vérifié avec `ansible_connection=local` défini uniquement dans `webservers:vars` (à l'époque) : `ansible dbservers -i inventory.ini -m ping` fonctionnait quand même en connexion locale, parce que l'hôte ciblé était aussi membre de `webservers`.
 
-### Deux familles de variables — piège rencontré
+### Deux familles de variables
 
 - **Variables spéciales/réservées** (`ansible_connection`, `ansible_host`, `ansible_user`, `ansible_port`...) : lues automatiquement par le moteur de connexion d'Ansible, avant même l'exécution d'un module. On ne les "appelle" jamais explicitement — leur seule présence dans l'inventaire suffit à changer le comportement.
 - **Variables personnalisées** (n'importe quel nom choisi, ex. `message`) : n'ont aucun effet tant qu'on ne les référence pas explicitement avec la syntaxe Jinja2 `{{ nom_variable }}` quelque part (ici, dans les arguments d'un module ad-hoc ; dans un playbook, ce sera pareil). Vérifié : `-a "msg={{ message }}"` interpole la valeur, `-a "msg=message"` (sans accolades) affiche le mot `message` tel quel, sans lookup.
 
-**Piège de précédence rencontré en le testant** : un premier essai avait `localhost` membre à la fois de `webservers` et `dbservers`, chacun définissant `message` avec une valeur différente. Résultat : Ansible n'a affiché qu'**une seule** réponse (un seul hôte physique = une seule exécution), avec la valeur de `webservers` qui l'a emporté sur celle de `dbservers`. Quand un hôte hérite de la même variable depuis plusieurs groupes, Ansible fusionne les groupes dans un ordre interne (par défaut, à peu près alphabétique sur le nom du groupe) et le dernier fusionné écrase les précédents — silencieusement, sans erreur ni avertissement. **Leçon pratique** : éviter qu'un même hôte hérite d'une variable définie différemment dans deux groupes dont il est membre ; en cas de besoin réel de différenciation, préférer des hôtes/groupes disjoints ou des `host_vars` dédiées.
+### `ansible-inventory --list` / `--host` : l'outil de debug
 
-Le test a été refait correctement avec deux hôtes distincts (`web1` et `db1`, alias arbitraires puisque `ansible_connection=local` ne résout aucune adresse réseau) : une seule commande `ansible all -i inventory.ini -m debug -a "msg={{ message }}"` a bien renvoyé deux réponses différentes, une par hôte — démonstration de l'intérêt réel des variables : un seul code générique, un comportement qui s'adapte par cible.
+`--graph` montre seulement la **structure** (qui est dans quel groupe). `--list` (JSON complet) et `--host <nom>` (un seul hôte) montrent le **résultat final** : les variables réellement résolues après fusion de toutes les sources. Réflexe à avoir dès qu'une variable ne semble pas avoir la valeur attendue — vérifier via `--list`/`--host` plutôt que de deviner.
+
+**Piège de précédence rencontré et vérifié directement avec `--list`** : un hôte membre à la fois de `webservers` et `dbservers`, chacun définissant `message` différemment, n'obtient qu'**une seule** valeur dans `_meta.hostvars` — celle de `webservers`, qui a écrasé celle de `dbservers`. Quand un hôte hérite de la même variable depuis plusieurs groupes, Ansible fusionne les groupes dans un ordre interne (par défaut, à peu près alphabétique sur le nom du groupe) et le dernier fusionné écrase les précédents — silencieusement, sans erreur ni avertissement. **Leçon pratique** : éviter qu'un même hôte hérite d'une variable définie différemment dans deux groupes dont il est membre.
+
+### `ansible.cfg`
+
+Fichier [`ansible.cfg`](ansible.cfg) :
+
+```ini
+[defaults]
+inventory = inventory.ini
+```
+
+Évite de répéter `-i inventory.ini` à chaque commande — Ansible cherche automatiquement ce fichier dans le répertoire courant (ou un parent). Quasi systématique à la racine d'un vrai projet Ansible.
+
+### `group_vars/` et `host_vars/` — l'organisation standard des variables
+
+Plutôt que d'entasser les variables dans l'inventaire (`[groupe:vars]`), la pratique standard est de les séparer dans des fichiers YAML dédiés, détectés **automatiquement** par Ansible :
+- `group_vars/<nom_du_groupe>.yml` — variables pour tous les hôtes de ce groupe.
+- `host_vars/<nom_de_l_hote>.yml` — variables pour un hôte précis.
+
+Contenu actuel :
+
+[`group_vars/webservers.yml`](group_vars/webservers.yml) :
+```yaml
+message: "Je suis un serveur web"
+```
+[`group_vars/dbservers.yml`](group_vars/dbservers.yml) :
+```yaml
+message: "Je suis un serveur de base de données"
+```
+[`host_vars/web1.yml`](host_vars/web1.yml) :
+```yaml
+message: "Message spécifique à web1, prioritaire sur le groupe"
+```
+
+Syntaxe YAML de base : `clé: valeur`, une variable par ligne, pas de `=`, les guillemets sont optionnels (utiles surtout avec des caractères spéciaux).
+
+**Deux erreurs réellement rencontrées :**
+
+1. **Faute de frappe silencieuse** : un premier essai avait créé `group_vars/observers.yml` au lieu de `dbservers.yml` (réflexe de complétion venu d'habitudes de programmation). Résultat : `db1` n'avait plus de `message` du tout dans `ansible-inventory --list`, **sans aucune erreur ni avertissement** — le nom du fichier doit correspondre *exactement* à un nom de groupe existant, sinon Ansible ignore silencieusement le fichier. Diagnostiqué via `ls group_vars/` + `cat`, corrigé en renommant le fichier.
+2. **Précédence host > group vérifiée** : `host_vars/web1.yml` définit son propre `message`, différent de celui de `group_vars/webservers.yml`. Confirmé avec `--list` : c'est la valeur de `host_vars/` qui gagne — règle simple et non ambiguë (plus spécifique l'emporte sur plus général), contrairement au conflit entre deux groupes vu plus haut, qui dépend d'un ordre de fusion peu intuitif.
+
+### Format YAML de l'inventaire
+
+L'INI n'est qu'un des deux formats supportés. Fichier [`inventory.yml`](inventory.yml), strictement équivalent à `inventory.ini` (structure uniquement — les variables restent dans `group_vars`/`host_vars`, communes aux deux formats) :
+
+```yaml
+all:
+  children:
+    webservers:
+      hosts:
+        web1:
+          ansible_connection: local
+    dbservers:
+      hosts:
+        db1:
+          ansible_connection: local
+```
+
+- `all` : groupe racine, implicite en INI mais explicite ici.
+- `children:` : sous-groupes de `all`.
+- Chaque groupe a sa propre clé `hosts:`, sous laquelle chaque hôte est une clé, avec ses variables indentées dessous. **Ici l'indentation compte**, contrairement à l'INI.
+
+Vérifié : `ansible-inventory -i inventory.yml --list` et `ansible-inventory -i inventory.ini --list` produisent un JSON strictement identique. `ansible.cfg` pointe sur `inventory.ini`, qui reste le fichier utilisé par défaut dans ce module ; `inventory.yml` est conservé comme référence du format alternatif.
+
+### Patterns de ciblage avancés
+
+Au-delà d'un simple nom de groupe ou `all`, la cible d'une commande `ansible` accepte des patterns combinables (guillemets simples nécessaires pour empêcher le shell d'interpréter `!`, `&`, `*` avant Ansible) :
+
+- **Wildcard** : `ansible 'web*' -m ping` → tous les hôtes dont le nom commence par `web`.
+- **Exclusion (`!`)** : `ansible 'all:!dbservers' -m ping` → tout `all` sauf le groupe `dbservers`.
+- **Intersection (`&`)** : `ansible 'webservers:&critical' -m ping` → seulement les hôtes présents dans **les deux** groupes à la fois (testé avec le groupe `critical`, qui ne contient que `web1`).
+- **Intersection vide** : `ansible 'dbservers:&critical' -m ping` (aucun hôte commun) → pas d'erreur bloquante, juste `[WARNING]: No hosts matched, nothing to do`, sortie propre.
 
 ## Commandes de référence
 
 ```bash
 cd 01-bases
-ansible webservers -i inventory.ini -m ping
-ansible-inventory -i inventory.ini --graph
-ansible all -i inventory.ini -m debug -a "msg={{ message }}"
+ansible web1 -m ping                                    # ansible.cfg fournit l'inventaire par défaut
+ansible-inventory --graph                                # structure
+ansible-inventory --list                                 # variables résolues (JSON complet)
+ansible-inventory --host web1                             # variables résolues, un seul hôte
+ansible all -m debug -a "msg={{ message }}"               # utiliser une variable perso
+ansible 'web*' -m ping                                    # wildcard
+ansible 'all:!dbservers' -m ping                           # exclusion
+ansible 'webservers:&critical' -m ping                     # intersection
+ansible-inventory -i inventory.yml --list                  # même inventaire, format YAML
 ```
