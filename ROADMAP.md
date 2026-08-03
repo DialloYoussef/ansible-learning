@@ -4,7 +4,7 @@ Parcours pédagogique, étape par étape. On coche au fur et à mesure.
 
 ## Partie 1 — Bases d'Ansible (sans conteneurs, `localhost`)
 - [x] 1. Qu'est-ce qu'Ansible (agentless, push-based), installation, commandes ad-hoc
-- [ ] 2. L'inventaire (`inventory.ini`, groupes, variables d'inventaire)
+- [x] 2. L'inventaire (`inventory.ini`, groupes, variables d'inventaire)
 - [ ] 3. Premier playbook simple, notion d'idempotence
 
 ## Partie 2 — Gestion à distance réelle (conteneurs Docker comme cibles)
