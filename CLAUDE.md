@@ -28,7 +28,8 @@ Débutant complet en Ansible. Objectif explicite : devenir pleinement autonome (
 Voir [`ROADMAP.md`](ROADMAP.md) pour le détail complet. État au moment de la rédaction de ce fichier :
 
 - ✅ **Module 1 terminé** : modèle agentless/push-based d'Ansible (vs Terraform, provisioning avec state), commandes ad-hoc (`ansible ... -m ping/command/shell`), notion de `changed`, différence `command` (pas de shell, testé avec un pipe `|` qui échoue) vs `shell` (passe par `/bin/sh`, le pipe fonctionne).
-- 🔜 **Module 2 en cours** : l'inventaire (`inventory.ini`, groupes `[nom]`, variable d'hôte `ansible_connection=local`, `ansible-inventory --graph`). Reste à faire : créer `01-bases/inventory.ini` sur la VM (dans ce repo cloné), lancer `ansible webservers -i inventory.ini -m ping` et `ansible-inventory -i inventory.ini --graph`, écrire le `README.md` du module 1 une fois le module 2 bouclé (regroupant ad-hoc + inventaire, cohérent avec la structure `01-bases/` de la roadmap).
-- ⬜ Modules 3 à 14 : voir `ROADMAP.md` (conteneurs Docker cibles, playbooks avancés avec variables/facts/handlers/templates/vault, roles, projet de synthèse Nginx, bonnes pratiques).
+- ✅ **Module 2 terminé** : `01-bases/inventory.ini` créé et testé (syntaxe INI sans indentation significative, groupes `[nom]`, hôtes multi-groupes, `[groupe:vars]`), `ansible-inventory --graph`, les deux familles de variables (spéciales `ansible_*` consommées automatiquement par le moteur de connexion vs variables perso qui nécessitent `{{ }}` en Jinja2), et le piège réel de précédence entre groupes (un hôte membre de deux groupes définissant la même variable hérite de la valeur du dernier groupe fusionné, silencieusement). `01-bases/README.md` écrit, regroupant Modules 1 + 2.
+- 🔜 **Module 3 à venir** : premier playbook simple, notion d'idempotence.
+- ⬜ Modules 4 à 14 : voir `ROADMAP.md` (conteneurs Docker cibles, playbooks avancés avec variables/facts/handlers/templates/vault, roles, projet de synthèse Nginx, bonnes pratiques).
 
 **Mettre à jour cette section au fur et à mesure de la progression**, pour que la prochaine session reprenne au bon endroit.
