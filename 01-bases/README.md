@@ -143,7 +143,7 @@ Au-delà d'un simple nom de groupe ou `all`, la cible d'une commande `ansible` a
 - **Intersection (`&`)** : `ansible 'webservers:&critical' -m ping` → seulement les hôtes présents dans **les deux** groupes à la fois (testé avec le groupe `critical`, qui ne contient que `web1`).
 - **Intersection vide** : `ansible 'dbservers:&critical' -m ping` (aucun hôte commun) → pas d'erreur bloquante, juste `[WARNING]: No hosts matched, nothing to do`, sortie propre.
 
-## Commandes de référence
+## Commandes de référence — inventaire
 
 ```bash
 cd 01-bases
@@ -156,4 +156,74 @@ ansible 'web*' -m ping                                    # wildcard
 ansible 'all:!dbservers' -m ping                           # exclusion
 ansible 'webservers:&critical' -m ping                     # intersection
 ansible-inventory -i inventory.yml --list                  # même inventaire, format YAML
+```
+
+## 4. Premier playbook, idempotence
+
+Une commande ad-hoc exécute **une** action ponctuelle, jamais sauvegardée. Un **playbook** est un fichier YAML qui décrit une **séquence** de tâches, réutilisable et versionnée.
+
+### Structure
+
+Fichier [`playbook.yml`](playbook.yml) de ce module (version finale) :
+
+```yaml
+- name: Create a file on webserver
+  hosts: webservers
+  tasks:
+    - name: S'assurer que le dossier test-dir existe
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/test-dir"
+        state: directory
+
+    - name: Creation d'un fichier à l'intérieur du dossier test-dir
+      ansible.builtin.copy:
+        content: "{{ message }}"
+        dest: "{{ playbook_dir }}/test-dir/test-file.txt"
+
+    - name: Afficher la date avec le module command
+      ansible.builtin.command:
+        cmd: touch "{{ playbook_dir }}/test-dir/test-file.txt"
+        creates: "{{ playbook_dir }}/test-dir/test-file.txt"
+```
+
+- Le fichier est une **liste** de "plays" (le tiret au tout début). Une play applique un ensemble de `tasks:` à une cible (`hosts:`).
+- Chaque tâche appelle un module (les mêmes qu'en ad-hoc) avec ses paramètres en YAML au lieu de `-a "clé=valeur"`. `name:` est juste une étiquette affichée à l'exécution, sans effet fonctionnel.
+- **Ici l'indentation est structurelle** (contrairement à l'INI de l'inventaire) — 2 espaces par niveau, pas de tabulations.
+- `{{ playbook_dir }}` : variable spéciale qui pointe toujours vers le dossier contenant le fichier `.yml` du playbook, peu importe d'où la commande `ansible-playbook` est lancée.
+- La tâche `copy` réutilise `{{ message }}`, définie dans `host_vars/web1.yml` (Module 2) — même mécanisme de variables, appliqué cette fois dans un playbook plutôt qu'en ad-hoc.
+
+À chaque exécution, Ansible insère automatiquement une tâche `Gathering Facts` en tête de chaque play (module `setup` en coulisses) : elle collecte des infos sur la cible (OS, IP...) avant de commencer — non écrite par nous, approfondie au Module 7.
+
+### Idempotence
+
+Un module/playbook est **idempotent** si l'exécuter plusieurs fois de suite ne produit un changement réel qu'à la première fois — les exécutions suivantes constatent que l'état voulu existe déjà (`changed: false`) sans rien modifier. Essentiel en pro : ça permet de relancer un playbook sans risque, à tout moment, sans se demander ce qu'il va casser.
+
+Vérifié en pratique sur les 3 tâches de ce playbook, sur plusieurs exécutions consécutives :
+- **`file`** et **`copy`** : `changed: true` au premier run, `changed: false` (affiché `ok`) à tous les suivants. Ces modules **comparent** l'état actuel à l'état voulu avant d'agir — idempotence native.
+- **`command`** (avec `cmd: touch ...`, **sans** `creates:`) : `changed: true` à **chaque** run, y compris le 3e, alors que rien ne change réellement. `command`/`shell` ne comparent aucun état — ils rejouent la commande brute et rapportent `changed: true` dès que l'exécution réussit (code retour 0). **Non idempotent par défaut.**
+- **`command` avec `creates: "<chemin>"`** : ajouté ensuite. Dit à Ansible "n'exécute cette commande que si ce fichier n'existe pas encore". Résultat : `ok`/`changed: false` sur 3 runs consécutifs, comme `file`/`copy` — idempotence obtenue *artificiellement*, par une simple vérification d'existence de fichier, pas par une vraie comparaison d'état comme le fait `file` nativement. Différence visible avec un skip par condition `when:` (Module 7) : ici la tâche s'exécute réellement et **décide elle-même** de ne rien faire (`ok`), ce n'est pas un `skipping` externe.
+
+### `--check`, `--diff`, `--syntax-check`, `-v`
+
+- **`--check`** : simule un playbook sans jamais appliquer les changements pour de vrai. Vérifié : 3 exécutions `--check` consécutives affichaient toutes `changed: true` pour les tâches `file`/`copy` (preuve que rien n'était réellement appliqué), puis la première exécution réelle (sans `--check`) a créé les fichiers pour de bon.
+  **Piège rencontré** : `command`/`shell` ne supportent **pas** `--check` par défaut — la tâche est **sautée** (`skipping`), pas simulée, parce qu'Ansible ne peut pas deviner l'effet d'une commande brute sans l'exécuter. `--check` n'est donc pas un filet de sécurité universel : fiable pour les modules déclaratifs, pas pour `command`/`shell`.
+- **`--diff`** (combiné à `--check` ou non) : affiche le contenu exact qui serait/a été écrit dans un fichier (utile avec `copy`/`template`).
+- **`--syntax-check`** : valide la structure YAML/Ansible du playbook sans exécuter aucune tâche — premier réflexe de debug avant de lancer un playbook.
+- **`-v`** : affiche le JSON détaillé de chaque tâche (checksum, mode, owner...) — utile pour comprendre précisément ce qu'un module a fait.
+
+### Erreurs réellement rencontrées
+
+1. **Clé YAML dupliquée** : un premier essai avait deux blocs `tasks:` séparés dans la même play. En YAML, une clé répétée dans un même mapping n'est pas cumulée — la dernière écrase silencieusement la précédente (`[WARNING]: ... found a duplicate dict key (tasks). Using last defined value only.`). La tâche du premier bloc avait disparu de l'exécution sans erreur bloquante. Corrigé en fusionnant en une seule liste `tasks:` avec plusieurs entrées.
+2. **Chemin relatif au mauvais répertoire** : `path: './01-bases/test-dir'` lancé depuis `~/ansible-learning/01-bases/` a créé `01-bases/01-bases/test-dir` — un chemin relatif dans un module est résolu par rapport au **répertoire courant d'où `ansible-playbook` est lancé**, pas par rapport à l'emplacement du fichier playbook. Corrigé avec la variable spéciale `{{ playbook_dir }}`, toujours fiable quel que soit le cwd.
+3. **`touch` confondu avec un module ou un paramètre** : `touch` est une commande shell, ni un module Ansible (`couldn't resolve module/action 'touch'`), ni un paramètre du module `command` (`Unsupported parameters ... touch`). Le module `command` n'a pas de paramètres décrivant un état voulu comme `file` (`path`/`state`) — il prend juste une commande brute (`cmd:` ou forme libre).
+4. **`creates` collé dans la valeur de `cmd:`** : `cmd: creates "{{ ... }}"` fait de `creates` un mot du texte de la commande, pas une clé YAML — Ansible a essayé d'exécuter un programme nommé `creates`, échec (`Errno 2`). `creates:` doit être une clé **séparée**, sœur de `cmd:`, au même niveau d'indentation.
+
+## Commandes de référence — playbook
+
+```bash
+ansible-playbook playbook.yml --syntax-check     # valide sans exécuter
+ansible-playbook playbook.yml --check            # simule sans appliquer (sauf command/shell : skip)
+ansible-playbook playbook.yml --check --diff     # simule + montre le contenu qui changerait
+ansible-playbook playbook.yml -v                 # exécution réelle, détails JSON par tâche
+ansible-playbook playbook.yml                    # exécution réelle
 ```
