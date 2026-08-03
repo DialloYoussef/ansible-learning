@@ -8,3 +8,6 @@ all:
       hosts:
         db1:
           ansible_connection: local
+    critical:
+      hosts:
+        web1
