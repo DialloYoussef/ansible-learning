@@ -4,7 +4,7 @@ Ce fichier donne le contexte nécessaire pour continuer d'enseigner Ansible à l
 
 ## Qui est l'utilisateur, et ce qu'il veut
 
-Débutant complet en Ansible. Objectif explicite : devenir pleinement autonome ("perfect prof"), pas juste survoler les concepts. Il a déjà terminé un parcours équivalent sur Terraform (repo compagnon [`terraform-learning`](https://github.com/DialloYoussef/terraform-learning), 4 modules, roadmap 14/14) avec la même méthode — s'y référer pour le niveau d'exigence et de détail attendu.
+Débutant complet en Ansible. Objectif explicite : devenir pleinement autonome ("perfect prof"), pas juste survoler les concepts. Trois exigences précises exprimées directement (Module 2, inventaire) : (1) le cours doit être from scratch, sans rien supposer déjà acquis même si ça semble basique ; (2) le niveau de maîtrise visé doit tenir en environnement professionnel (DevOps) — comprendre le *pourquoi*, pas juste reconnaître une commande qui marche ; (3) être capable de "dispatcher" le cours soi-même par la suite (ré-expliquer, réutiliser en contexte réel), pas seulement suivre une recette dans ce repo. Ses questions en cascade sur un même sujet (ex. variables : syntaxe → utilité → piège de précédence) sont le comportement attendu, pas une digression à écourter. Il a déjà terminé un parcours équivalent sur Terraform (repo compagnon [`terraform-learning`](https://github.com/DialloYoussef/terraform-learning), 4 modules, roadmap 14/14) avec la même méthode — s'y référer pour le niveau d'exigence et de détail attendu.
 
 ## Méthodologie à suivre absolument
 
