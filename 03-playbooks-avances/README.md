@@ -108,9 +108,62 @@ Vérifié sur plusieurs runs : `template` à `changed` → `RUNNING HANDLER [Con
 
 **Leçon pratique** : `notify:` doit être sur la tâche qui produit *effectivement* le changement à surveiller — vérifier qu'il n'existe pas de doublon de cette tâche ailleurs dans le playbook qui absorberait le changement en premier.
 
+## `ansible-vault` — gérer un secret sans le committer en clair
+
+Jusqu'ici, la règle de sécurité tenue depuis le début du parcours était "ne jamais écrire de secret dans un fichier" (mots de passe SSH tapés en interactif, clés gitignorées). `ansible-vault` permet d'aller plus loin : **stocker** un secret dans un fichier, tout en le rendant safe à committer, en le chiffrant.
+
+```bash
+ansible-vault create secret.yml
+```
+
+Demande un mot de passe de vault (à retenir), ouvre un éditeur (`vim` par défaut — mode insertion avec `i`, sauvegarde avec `Échap` puis `:wq`; `export EDITOR=nano` avant la commande pour un éditeur plus simple). Contenu écrit :
+```yaml
+db_password: "1234"
+```
+
+Sur disque, le fichier est illisible :
+```
+$ANSIBLE_VAULT;1.1;AES256
+373164363432313764...
+```
+En-tête = version du format + algorithme (AES256) ; le reste est le contenu chiffré, en hexadécimal. Vérifier le contenu réel sans le déchiffrer sur disque : `ansible-vault view secret.yml`.
+
+### Utiliser la variable chiffrée dans un playbook
+
+```yaml
+- name: Facts
+  hosts: webservers
+  vars_files:
+    - secret.yml
+  tasks:
+    ...
+    - name: Afficher le secret (démo uniquement)
+      ansible.builtin.debug:
+        msg: "Mot de passe : {{ db_password }}"
+```
+
+`vars_files:` charge le fichier comme source de variables, au même titre qu'un `group_vars`/`host_vars` classique — Ansible sait qu'il est chiffré et le déchiffre à la volée, à condition de fournir le mot de passe du vault.
+
+Vérifié : `ansible-playbook playbook.yml` seul → `ERROR! Attempting to decrypt but no vault secrets found`. Avec `--ask-vault-pass` (prompt interactif) → déchiffre et exécute normalement.
+
+### Non-interactif : `--vault-password-file`
+
+`--ask-vault-pass` bloque toute automatisation (CI/CD, cron). Solution : un fichier contenant le mot de passe en clair, **jamais committé** (`.gitignore` racine le couvre déjà : `.vault_pass`/`vault_pass.txt`).
+
+```bash
+echo "mot_de_passe_vault" > .vault_pass
+chmod 600 .vault_pass
+ansible-playbook playbook.yml --vault-password-file .vault_pass
+```
+
+Vérifié : `git check-ignore -v .vault_pass` confirme qu'il est bien ignoré, `secret.yml` (chiffré) reste, lui, safe à versionner.
+
 ## Commandes de référence
 
 ```bash
 ansible web1 -m setup -a "filter=ansible_distribution*"
 ansible-playbook playbook.yml
+ansible-vault view secret.yml
+ansible-vault edit secret.yml
+ansible-playbook playbook.yml --vault-password-file .vault_pass
 ```
