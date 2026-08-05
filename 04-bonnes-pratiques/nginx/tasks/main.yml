@@ -3,15 +3,18 @@
     name: nginx
     state: present
     update_cache: yes
+  tags: install
 
 - name: Démarrer et activer nginx
   ansible.builtin.service:
     name: nginx
     state: started
     enabled: yes
+  tags: service
 
 - name: Déployer la page d'accueil
   ansible.builtin.template:
     src: index.html.j2
     dest: /var/www/html/index.html
   notify: Redémarrer nginx
+  tags: config
