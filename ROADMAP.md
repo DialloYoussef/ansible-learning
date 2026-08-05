@@ -13,7 +13,7 @@ Parcours pédagogique, étape par étape. On coche au fur et à mesure.
 - [x] 6. Groupes multiples, exécution ciblée
 
 ## Partie 3 — Playbooks avancés
-- [ ] 7. Variables, facts, conditions (`when`), boucles (`loop`)
+- [x] 7. Variables, facts, conditions (`when`), boucles (`loop`)
 - [ ] 8. Handlers + `notify`, templates Jinja2
 - [ ] 9. Gestion des secrets avec `ansible-vault`
 
