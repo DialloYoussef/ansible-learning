@@ -1,0 +1,24 @@
+- name: Create a file on webserver
+  hosts: webservers
+  tasks:
+    - name: S'assurer que le dossier test-dir existe
+      ansible.builtin.file: 
+        path: "{{ playbook_dir }}/test-dir"
+        state: directory
+
+    - name: Creation d'un fichier à l'intérieur du dossier test-dir
+      ansible.builtin.copy:
+        content: "{{ message }}"
+        dest: "{{ playbook_dir }}/test-dir/test-file.txt"
+
+    - name: Afficher la date avec le module command
+      ansible.builtin.command: 
+        cmd: touch "{{ playbook_dir }}/test-dir/test-file.txt"
+        creates: "{{ playbook_dir }}/test-dir/test-file.txt"
+
+- name: Ping dbservers
+  hosts: dbservers
+  tasks:
+    - name: Afficher un message depuis db1
+      ansible.builtin.debug:
+        msg: "Bonjour depuis {{ inventory_hostname }}"
