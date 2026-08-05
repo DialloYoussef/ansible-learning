@@ -37,7 +37,16 @@
         dest: /etc/motd
       notify: Confirmer le déploiement
 
+    - name: Afficher le secret (démo uniquement)
+      ansible.builtin.debug:
+        msg: "Mot de passe : {{ db_password }}"
+
+
   handlers:
     - name: Confirmer le déploiement
       ansible.builtin.debug:
         msg: "motd mis à jour, handler déclenché"
+
+  vars_files:
+    - secret.yml
+
