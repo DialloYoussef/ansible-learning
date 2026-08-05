@@ -1,0 +1,52 @@
+- name: Facts
+  hosts: webservers
+  tasks:
+    - name: Afficher l'OS via les facts
+      ansible.builtin.debug:
+        msg: "OS : {{ ansible_distribution }} {{ ansible_distribution_version }}"
+
+    - name: Message si Ubuntu
+      ansible.builtin.debug:
+        msg: "C'est bien Ubuntu"
+      when: ansible_distribution == "Ubuntu"
+
+    - name: Message si Debian
+      ansible.builtin.debug:
+        msg: "C'est du Debian"
+      when: ansible_distribution == "Debian"
+
+    - name: Afficher plusieurs messages
+      ansible.builtin.debug:
+        msg: "Élément : {{ item }}"
+      loop:
+        - un
+        - deux
+        - trois
+
+    - name: Créer plusieurs fichiers avec du contenu différent
+      ansible.builtin.copy:
+        content: "{{ item.contenu }}"
+        dest: "/root/{{ item.nom }}"
+      loop:
+        - { nom: "fichier1.txt", contenu: "Premier fichier" }
+        - { nom: "fichier2.txt", contenu: "Deuxième fichier" }
+
+    - name: Déployer un message d'accueil via template
+      ansible.builtin.template:
+        src: motd.j2
+        dest: /etc/motd
+      notify: Confirmer le déploiement
+
+    - name: Afficher le secret (démo uniquement)
+      ansible.builtin.debug:
+        msg: "Mot de passe : {{ db_password }}"
+
+
+  handlers:
+    - name: Confirmer le déploiement
+      ansible.builtin.debug:
+        msg: "motd mis à jour, handler déclenché"
+
+  vars_files:
+    - secret.yml
+
