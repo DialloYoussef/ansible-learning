@@ -20,4 +20,4 @@ Parcours pédagogique, étape par étape. On coche au fur et à mesure.
 ## Partie 4 — Organisation et bonnes pratiques
 - [x] 10. Roles : structure standard, découpage en rôle réutilisable
 - [x] 11. Projet de synthèse : Nginx sur plusieurs conteneurs via un rôle (relecture du TP du prof)
-- [ ] 12. Bonnes pratiques : `.gitignore` Ansible, `--check`, tags
+- [x] 12. Bonnes pratiques : `.gitignore` Ansible, `--check`, tags
