@@ -1,0 +1,4 @@
+- name: Installer et configurer Nginx via un role
+  hosts: webservers:dbservers
+  roles:
+    - nginx
