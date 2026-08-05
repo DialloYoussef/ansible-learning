@@ -30,3 +30,14 @@
       loop:
         - { nom: "fichier1.txt", contenu: "Premier fichier" }
         - { nom: "fichier2.txt", contenu: "Deuxième fichier" }
+
+    - name: Déployer un message d'accueil via template
+      ansible.builtin.template:
+        src: motd.j2
+        dest: /etc/motd
+      notify: Confirmer le déploiement
+
+  handlers:
+    - name: Confirmer le déploiement
+      ansible.builtin.debug:
+        msg: "motd mis à jour, handler déclenché"
