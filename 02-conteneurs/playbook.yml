@@ -15,3 +15,10 @@
       ansible.builtin.command: 
         cmd: touch "{{ playbook_dir }}/test-dir/test-file.txt"
         creates: "{{ playbook_dir }}/test-dir/test-file.txt"
+
+- name: Ping dbservers
+  hosts: dbservers
+  tasks:
+    - name: Afficher un message depuis db1
+      ansible.builtin.debug:
+        msg: "Bonjour depuis {{ inventory_hostname }}"
