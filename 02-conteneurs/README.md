@@ -68,7 +68,7 @@ En connectant `db1`, SSH a signalé `This host key is known by the following oth
 
 Sans conséquence pour ce lab (Ansible et SSH continuent de fonctionner normalement), mais **mauvaise pratique en prod** : deux machines avec la même clé d'hôte ne sont plus distinguables de façon fiable, ce qui défait l'intérêt de la vérification d'hôte SSH. Corrigible en régénérant les clés au démarrage de chaque conteneur (script d'entrée dédié) — non fait ici, limitation connue et assumée, sans impact sur la suite du parcours.
 
-## Commandes de référence
+## Commandes de référence — préparation des conteneurs
 
 ```bash
 docker build -t ansible-target .
@@ -77,4 +77,75 @@ docker run -d --name db1  -p 2223:22 ansible-target
 docker ps
 docker exec -it web1 passwd root
 ssh root@localhost -p 2222
+```
+
+## 5. Connexion SSH réelle depuis Ansible
+
+Le mot de passe manuel (ci-dessus) a servi à vérifier que SSH fonctionne. Ansible, lui, se connecte avec une **clé dédiée**, pas un mot de passe.
+
+### Clé SSH dédiée
+
+```bash
+ssh-keygen -t ed25519 -f id_rsa -N ""
+```
+
+Clé séparée de la clé perso de l'utilisateur — isolée, révocable sans impacter ses autres accès. `id_rsa`/`id_rsa.pub` déjà couverts par `.gitignore` (`id_rsa*` ignoré, `!id_rsa.pub` autorisé) : seule la clé **publique** peut finir versionnée.
+
+Injection de la clé publique dans chaque conteneur (pas de mot de passe écrit nulle part) :
+```bash
+docker exec web1 mkdir -p /root/.ssh
+cat id_rsa.pub | docker exec -i web1 sh -c 'cat >> /root/.ssh/authorized_keys'
+docker exec web1 chmod 700 /root/.ssh
+docker exec web1 chmod 600 /root/.ssh/authorized_keys
+# idem pour db1
+```
+
+Vérifié : `ssh -i id_rsa root@localhost -p 2222` connecte sans demander de mot de passe.
+
+### Inventaire : `ansible_host`, `ansible_port`, `ansible_user`, `ansible_ssh_private_key_file`
+
+Fichier [`inventory.ini`](inventory.ini) :
+
+```ini
+[webservers]
+web1 ansible_host=127.0.0.1 ansible_port=2222
+
+[dbservers]
+db1 ansible_host=127.0.0.1 ansible_port=2223
+
+[all:vars]
+ansible_user=root
+ansible_ssh_private_key_file=./id_rsa
+```
+
+- `ansible_host` : adresse réelle à contacter — `web1`/`db1` ne sont que des alias internes à Ansible, pas résolus sur le réseau.
+- `ansible_port` : port SSH non standard (nos mappings Docker `2222`/`2223`).
+- `ansible_ssh_private_key_file` : quelle clé privée utiliser.
+- Pas de `ansible_connection` cette fois : **SSH est le mode par défaut**. On avait dû forcer `ansible_connection=local` en Module 2 précisément pour en sortir.
+
+### `ansible.cfg` : `host_key_checking`
+
+```ini
+[defaults]
+inventory = inventory.ini
+host_key_checking = False
+```
+
+Désactive la vérification de clé d'hôte SSH. Sans ça, Ansible bloquerait dès qu'une clé d'hôte change (rebuild d'image, cf. piège du Module 4) — le mode non-interactif ne peut pas répondre `yes` à une question de confirmation. **Acceptable seulement pour un lab jetable** ; sur de vrais serveurs, désactiver cette vérification ouvre la porte à une attaque de l'homme du milieu.
+
+Vérifié : `ansible all -m ping` → `SUCCESS`/`pong` sur `web1` et `db1`, en SSH réel.
+
+### Rejouer le playbook du Module 3 sur ces vraies cibles
+
+`playbook.yml` (copié depuis `01-bases/`) a tourné sans modification — même comportement qu'en local (idempotence des tâches `file`/`copy`/`command`+`creates` identique).
+
+**Erreur réelle rencontrée** : la tâche `copy` utilisant `{{ message }}` a échoué (`'message' is undefined`). Rappel du Module 2 : les variables (`host_vars`/`group_vars`) sont liées à l'**inventaire**, pas au playbook — copier `playbook.yml` seul, sans le `host_vars/web1.yml` qui l'accompagnait dans `01-bases/`, laisse `message` non définie. Corrigé en créant un `host_vars/web1.yml` propre à cet inventaire.
+
+## Commandes de référence — connexion SSH Ansible
+
+```bash
+ssh-keygen -t ed25519 -f id_rsa -N ""
+ssh -i id_rsa root@localhost -p 2222
+ansible all -m ping
+ansible-playbook playbook.yml
 ```
