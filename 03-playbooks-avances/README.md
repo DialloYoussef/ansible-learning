@@ -61,6 +61,53 @@ Premier essai avec `dest: "{{ playbook_dir }}/{{ item.nom }}"` → échec : `Des
 
 **Règle à retenir** : dans une tâche qui touche au système de fichiers d'une cible distante, ne jamais utiliser un chemin pensé pour la VM de contrôle.
 
+## Templates Jinja2
+
+`copy` copie un fichier tel quel (on avait triché avec `content: "{{ message }}"` en Module 3 — une seule variable inline). `template` va plus loin : le fichier source (`.j2` par convention) peut contenir variables **et** logique Jinja2 (`{% if %}`, `{% for %}`), rendue avant d'être déposée sur la cible.
+
+[`motd.j2`](motd.j2) :
+```jinja2
+Bienvenue sur {{ inventory_hostname }} ({{ ansible_distribution }} {{ ansible_distribution_version }})
+Généré par Ansible.
+```
+
+```yaml
+- name: Déployer un message d'accueil via template
+  ansible.builtin.template:
+    src: motd.j2
+    dest: /etc/motd
+```
+
+`src:` est résolu par rapport au dossier du playbook (contrairement à `dest:`, un chemin sur la **cible** distante — voir le piège `playbook_dir` plus haut).
+
+**Point rassurant clarifié en pratique** : `dest: /etc/motd` ne touche jamais `/etc/motd` de la VM — `web1` est un conteneur Docker isolé, avec son propre système de fichiers. Même en SSH via `localhost:2222`, on écrit dans le `/etc/motd` du conteneur, pas celui de la VM (vérifié : `cat /etc/motd` sur la VM reste inchangé).
+
+## Handlers + `notify`
+
+Un **handler** est une tâche spéciale, définie dans un bloc `handlers:` séparé de `tasks:` (même niveau de la play), qui ne s'exécute que si une tâche la **notifie** — et seulement si cette tâche a réellement produit `changed: true`.
+
+```yaml
+tasks:
+  - name: Déployer un message d'accueil via template
+    ansible.builtin.template:
+      src: motd.j2
+      dest: /etc/motd
+    notify: Confirmer le déploiement
+
+handlers:
+  - name: Confirmer le déploiement
+    ansible.builtin.debug:
+      msg: "motd mis à jour, handler déclenché"
+```
+
+Vérifié sur plusieurs runs : `template` à `changed` → `RUNNING HANDLER [Confirmer le déploiement]` apparaît. `template` à `ok` (rien à changer) → handler totalement absent de la sortie, aucune notification.
+
+**Deux erreurs réelles rencontrées, toutes deux des copier-coller mal placés** :
+1. `notify:` ajouté à une **copie** de la tâche collée par erreur à l'intérieur du bloc `handlers:`, au lieu de la vraie tâche dans `tasks:`. La vraie tâche exécutée n'avait aucun `notify:` → rien ne se déclenchait, malgré un `changed: true` bien réel.
+2. Après correction partielle, **deux copies** de la tâche `template` sont restées dans `tasks:` — la 1ère (sans `notify:`) appliquait déjà le changement, donc la 2e (avec `notify:`) ne trouvait plus rien à changer (`ok`) et ne notifiait jamais. Résolu en supprimant le doublon, ne gardant qu'une seule tâche portant `notify:`.
+
+**Leçon pratique** : `notify:` doit être sur la tâche qui produit *effectivement* le changement à surveiller — vérifier qu'il n'existe pas de doublon de cette tâche ailleurs dans le playbook qui absorberait le changement en premier.
+
 ## Commandes de référence
 
 ```bash
