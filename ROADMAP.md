@@ -15,7 +15,7 @@ Parcours pédagogique, étape par étape. On coche au fur et à mesure.
 ## Partie 3 — Playbooks avancés
 - [x] 7. Variables, facts, conditions (`when`), boucles (`loop`)
 - [x] 8. Handlers + `notify`, templates Jinja2
-- [ ] 9. Gestion des secrets avec `ansible-vault`
+- [x] 9. Gestion des secrets avec `ansible-vault`
 
 ## Partie 4 — Organisation et bonnes pratiques
 - [ ] 10. Roles : structure standard, découpage en rôle réutilisable
