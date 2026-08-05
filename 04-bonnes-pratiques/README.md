@@ -119,6 +119,46 @@ ansible webservers:dbservers -m ansible.builtin.uri -a "url=http://localhost/ re
 ```
 `200 OK` sur les deux, avec le contenu rendu **différemment par hôte** (`Bienvenue sur web1` / `Bienvenue sur db1`) — le template s'est bien adapté à chaque cible.
 
+## Module 12 — Bonnes pratiques : `.gitignore`, `--check`, tags
+
+Dernier module de la roadmap. Trois points.
+
+### `.gitignore` adapté à Ansible
+
+En place depuis le début du parcours (fichier racine) : clés SSH générées (`id_rsa*`, sauf `id_rsa.pub`), mots de passe de vault en clair (`.vault_pass`, `vault_pass.txt`), fichiers `.retry` (générés automatiquement après un échec, pour ne rejouer que les hôtes en échec), logs. Audit : rien à ajouter pour ce projet.
+
+Nuance à connaître pour un projet plus gros : des **roles téléchargés** (`ansible-galaxy install -r requirements.yml`) se gitignorent — reproductibles depuis `requirements.yml`, pas du code écrit par soi. Nos roles (`motd`, `nginx`) sont écrits par nous : ils restent committés.
+
+### `--check` — récap consolidé
+
+Déjà vu en détail (Module 3 : simulation sans application réelle ; Module 7 : `command`/`shell` non supportés, tâche sautée plutôt que simulée). Réflexe pro : toujours `--check --diff` avant un vrai run sur une cible qui compte, en gardant en tête que ça ne couvre pas les modules `command`/`shell`.
+
+### Tags
+
+Un `tags:` sur une tâche permet de n'exécuter qu'un sous-ensemble d'un playbook, à la demande — utile sur un gros playbook où on ne veut pas toujours tout rejouer.
+
+```yaml
+- name: Installer nginx
+  ansible.builtin.apt: ...
+  tags: install
+
+- name: Démarrer et activer nginx
+  ansible.builtin.service: ...
+  tags: service
+
+- name: Déployer la page d'accueil
+  ansible.builtin.template: ...
+  tags: config
+```
+
+```bash
+ansible-playbook playbook-nginx.yml --tags config        # seulement les tâches taguées "config"
+ansible-playbook playbook-nginx.yml --skip-tags service  # tout sauf "service"
+ansible-playbook playbook-nginx.yml --list-tags           # liste les tags, sans rien exécuter
+```
+
+Vérifié : `--tags config` exclut totalement les tâches non taguées `config` de l'exécution (pas un `skipping`, elles n'apparaissent même pas — différent d'un `when:` faux). `Gathering Facts` échappe toujours au filtrage par tags.
+
 ## Commandes de référence
 
 ```bash
@@ -126,4 +166,6 @@ ansible-galaxy init <nom_du_role>
 ansible-playbook playbook.yml
 ansible-playbook playbook-nginx.yml
 ansible webservers:dbservers -m ansible.builtin.uri -a "url=http://localhost/ return_content=yes"
+ansible-playbook playbook-nginx.yml --tags config
+ansible-playbook playbook-nginx.yml --list-tags
 ```
