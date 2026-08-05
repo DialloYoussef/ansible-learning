@@ -149,3 +149,35 @@ ssh -i id_rsa root@localhost -p 2222
 ansible all -m ping
 ansible-playbook playbook.yml
 ```
+
+## 6. Groupes multiples, exécution ciblée
+
+Un playbook est une **liste de plays**, chacune avec son propre `hosts:`. Ajouté à `playbook.yml` :
+
+```yaml
+- name: Ping dbservers
+  hosts: dbservers
+  tasks:
+    - name: Afficher un message depuis db1
+      ansible.builtin.debug:
+        msg: "Bonjour depuis {{ inventory_hostname }}"
+```
+
+Vérifié : `ansible-playbook playbook.yml` exécute la 1ère play sur `webservers` (`web1`) puis la 2e sur `dbservers` (`db1`), dans l'ordre du fichier. `{{ inventory_hostname }}` : variable spéciale, toujours égale au nom de l'hôte courant — pas besoin de la définir.
+
+### `--limit`
+
+```
+ansible-playbook playbook.yml --limit web1
+```
+
+Restreint l'exécution à un sous-ensemble de l'inventaire **au moment du lancement**, sans toucher au `hosts:` des plays. Vérifié : la 1ère play (cible `webservers`, qui contient `web1`) s'exécute normalement ; la 2e (cible `dbservers`, qui ne contient que `db1`, exclu par `--limit web1`) est **sautée proprement** (`skipping: no hosts matched`), sans faire échouer le reste du playbook.
+
+`--limit` accepte les mêmes patterns que les commandes ad-hoc (Module 2) : `--limit 'web*'`, `--limit 'all:!dbservers'`, etc.
+
+## Commandes de référence — groupes et ciblage
+
+```bash
+ansible-playbook playbook.yml                 # toutes les plays, tous les hôtes
+ansible-playbook playbook.yml --limit web1     # restreint à un hôte/groupe/pattern
+```
