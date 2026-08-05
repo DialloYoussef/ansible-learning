@@ -1,0 +1,5 @@
+---
+# handlers file for motd
+- name: Confirmer le déploiement
+  ansible.builtin.debug:
+    msg: "motd mis à jour, handler déclenché"

@@ -18,6 +18,6 @@ Parcours pédagogique, étape par étape. On coche au fur et à mesure.
 - [x] 9. Gestion des secrets avec `ansible-vault`
 
 ## Partie 4 — Organisation et bonnes pratiques
-- [ ] 10. Roles : structure standard, découpage en rôle réutilisable
-- [ ] 11. Projet de synthèse : Nginx sur plusieurs conteneurs via un rôle (relecture du TP du prof)
-- [ ] 12. Bonnes pratiques : `.gitignore` Ansible, `--check`, tags
+- [x] 10. Roles : structure standard, découpage en rôle réutilisable
+- [x] 11. Projet de synthèse : Nginx sur plusieurs conteneurs via un rôle (relecture du TP du prof)
+- [x] 12. Bonnes pratiques : `.gitignore` Ansible, `--check`, tags
