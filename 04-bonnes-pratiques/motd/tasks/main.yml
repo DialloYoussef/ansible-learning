@@ -1,2 +1,7 @@
 ---
 # tasks file for motd
+- name: Déployer un message d'accueil via template
+  ansible.builtin.template:
+    src: motd.j2
+    dest: /etc/motd
+  notify: Confirmer le déploiement
