@@ -9,7 +9,7 @@ Parcours pédagogique, étape par étape. On coche au fur et à mesure.
 
 ## Partie 2 — Gestion à distance réelle (conteneurs Docker comme cibles)
 - [x] 4. Préparer des conteneurs Docker avec SSH comme "serveurs" cibles
-- [ ] 5. Connexion SSH réelle depuis Ansible (clé dédiée, `ansible_host`/`ansible_user`/`ansible_port`)
+- [x] 5. Connexion SSH réelle depuis Ansible (clé dédiée, `ansible_host`/`ansible_user`/`ansible_port`)
 - [ ] 6. Groupes multiples, exécution ciblée
 
 ## Partie 3 — Playbooks avancés
