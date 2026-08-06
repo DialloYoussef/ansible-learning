@@ -10,14 +10,14 @@ Parcours d'apprentissage Ansible, construit **from scratch**, module par module,
 
 ## Parcours
 
-Détail complet, coché au fur et à mesure : [`ROADMAP.md`](ROADMAP.md).
+Détail complet : [`ROADMAP.md`](ROADMAP.md) — **12/12, parcours terminé**.
 
 | Dossier | Sujet |
 |---|---|
-| `01-bases/` | Modèle agentless/push-based, commandes ad-hoc, inventaire, premier playbook |
-| `02-conteneurs/` | Conteneurs Docker comme cibles réelles, connexion SSH, groupes multiples |
-| `03-playbooks-avances/` | Variables, facts, conditions, boucles, handlers, templates, `ansible-vault` |
-| `04-bonnes-pratiques/` | Roles, projet de synthèse (Nginx), bonnes pratiques |
+| [`01-bases/`](01-bases/README.md) | Modèle agentless/push-based, commandes ad-hoc, inventaire (`ansible.cfg`, `group_vars`/`host_vars`, patterns de ciblage), premier playbook, idempotence |
+| [`02-conteneurs/`](02-conteneurs/README.md) | Conteneurs Docker comme cibles SSH réelles (`Dockerfile`, clé dédiée), connexion Ansible en SSH, plays multiples et `--limit` |
+| [`03-playbooks-avances/`](03-playbooks-avances/README.md) | Facts, `when:`, `loop:`, templates Jinja2, handlers/`notify`, secrets avec `ansible-vault` |
+| [`04-bonnes-pratiques/`](04-bonnes-pratiques/README.md) | Roles (`ansible-galaxy init`), projet de synthèse Nginx sur plusieurs hôtes, `.gitignore`/`--check`/tags |
 
 Chaque dossier de module a son propre `README.md`, écrit une fois le module terminé — vocabulaire expliqué, chaque commande décortiquée, erreurs réellement rencontrées documentées.
 
